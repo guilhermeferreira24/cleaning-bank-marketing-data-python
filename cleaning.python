@@ -1,0 +1,57 @@
+import pandas as pd
+import numpy as np
+
+# Read the original dataset
+marketing = pd.read_csv("bank_marketing.csv")
+
+# Rename columns to match the expected names
+marketing.columns = [
+    "client_id", "age", "job", "marital", "education", "credit_default",
+    "mortgage", "month", "day", "contact_duration", "number_contacts",
+    "previous_campaign_contacts", "previous_outcome", "cons_price_idx",
+    "euribor_three_months", "campaign_outcome"
+]
+
+# Split into three independent DataFrames
+client = marketing[[
+    "client_id", "age", "job", "marital",
+    "education", "credit_default", "mortgage"
+]].copy()
+
+campaign = marketing[[
+    "client_id", "number_contacts", "contact_duration",
+    "previous_campaign_contacts", "previous_outcome",
+    "campaign_outcome", "month", "day"
+]].copy()
+
+economics = marketing[[
+    "client_id", "cons_price_idx", "euribor_three_months"
+]].copy()
+
+# Clean client
+client["job"] = client["job"].str.replace(".", "_", regex=False)
+client["education"] = client["education"].str.replace(".", "_", regex=False)
+client["education"] = client["education"].replace("unknown", np.NaN)
+client["credit_default"] = client["credit_default"].apply(lambda x: 1 if x == "yes" else 0).astype(bool)
+client["mortgage"] = client["mortgage"].apply(lambda x: 1 if x == "yes" else 0).astype(bool)
+
+# Clean campaign
+campaign["previous_outcome"] = campaign["previous_outcome"].apply(
+    lambda x: 1 if x == "success" else 0
+).astype(bool)
+campaign["campaign_outcome"] = campaign["campaign_outcome"].apply(
+    lambda x: 1 if x == "yes" else 0
+).astype(bool)
+campaign["year"] = 2022
+campaign["last_contact_date"] = pd.to_datetime(
+    campaign["day"].astype(str) + "-" + campaign["month"] + "-" + campaign["year"].astype(str),
+    format="%d-%b-%Y"
+).dt.strftime("%Y-%m-%d")
+campaign.drop(columns=["month", "day", "year"], inplace=True)
+
+# Save the three CSV files
+client.to_csv("client.csv", index=False)
+campaign.to_csv("campaign.csv", index=False)
+economics.to_csv("economics.csv", index=False)
+
+print("Done! Files saved: client.csv, campaign.csv, economics.csv")
